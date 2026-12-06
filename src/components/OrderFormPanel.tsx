@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Check, Plus, RotateCcw } from 'lucide-react';
+import { Check, Cpu, Layers, PenTool, Plus, RotateCcw, ShoppingBag, Tv } from 'lucide-react';
 import {
   PAYMENT_CHANNELS,
   PRODUCT_CATEGORIES,
@@ -17,6 +17,7 @@ import {
 interface OrderFormPanelProps {
   salaryPercentage: number;
   editingTx: SaleTransaction | null;
+  draftTx?: Partial<SaleTransaction> | null;
   onCancelEdit: () => void;
   onSaveOrder: (tx: SaleTransaction, isEdit: boolean) => Promise<void>;
   isSyncing?: boolean;
@@ -25,6 +26,7 @@ interface OrderFormPanelProps {
 export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
   salaryPercentage,
   editingTx,
+  draftTx,
   onCancelEdit,
   onSaveOrder,
   isSyncing = false,
@@ -64,6 +66,24 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
       setProofDone(Boolean(editingTx.proof_done));
     }
   }, [editingTx]);
+
+  useEffect(() => {
+    if (draftTx && !editingTx) {
+      if (draftTx.buyer_contact !== undefined) setBuyerContact(draftTx.buyer_contact);
+      if (draftTx.product !== undefined) setProduct(draftTx.product);
+      if (draftTx.category !== undefined) setCategory(draftTx.category);
+      if (draftTx.tx_date) setTxDate(draftTx.tx_date);
+      if (draftTx.duration_days) {
+        setDurationDays(draftTx.duration_days);
+        setExpiryManual(false);
+      }
+      if (draftTx.omzet !== undefined) setOmzet(draftTx.omzet > 0 ? String(draftTx.omzet) : '');
+      if (draftTx.hpp !== undefined) setHpp(draftTx.hpp > 0 ? String(draftTx.hpp) : '');
+      if (draftTx.fee !== undefined) setFee(String(draftTx.fee));
+      if (draftTx.channel) setChannel(draftTx.channel);
+      if (draftTx.note !== undefined) setNote(draftTx.note);
+    }
+  }, [draftTx, editingTx]);
 
   useEffect(() => {
     if (!expiryManual) {
@@ -148,22 +168,34 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
     }
   };
 
+  const getCategoryIcon = (cat: string) => {
+    if (cat === 'Streaming') return <Tv className="w-3.5 h-3.5 shrink-0 opacity-75" />;
+    if (cat === 'Aplikasi Edit') return <PenTool className="w-3.5 h-3.5 shrink-0 opacity-75" />;
+    if (cat === 'AI Tools') return <Cpu className="w-3.5 h-3.5 shrink-0 opacity-75" />;
+    return <Layers className="w-3.5 h-3.5 shrink-0 opacity-75" />;
+  };
+
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-6">
+    <section className="bg-white border border-slate-200/90 rounded-xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            {editingTx ? 'Edit Transaksi Penjualan' : 'Form Order & Checkout Kasir'}
-          </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Catat pesanan baru dan hitung masa aktif langganan otomatis.
-          </p>
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 mt-0.5">
+            <ShoppingBag className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-900">
+              {editingTx ? 'Edit Transaksi Penjualan' : 'Form Order & Checkout Kasir'}
+            </h2>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Catat pesanan baru dan hitung masa aktif langganan otomatis.
+            </p>
+          </div>
         </div>
         {editingTx ? (
           <button
             type="button"
             onClick={resetForm}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Batal Edit
@@ -172,7 +204,7 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
           <button
             type="button"
             onClick={resetForm}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
@@ -193,13 +225,16 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
                 key={preset.name}
                 type="button"
                 onClick={() => applyPreset(preset)}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-teal-50 border-teal-600 text-teal-800'
-                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
                 }`}
               >
-                {preset.name} · {formatIDR(preset.omzet)}
+                {getCategoryIcon(preset.category)}
+                <span>{preset.name}</span>
+                <span className="text-slate-400" aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">{formatIDR(preset.omzet)}</span>
               </button>
             );
           })}

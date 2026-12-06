@@ -5,7 +5,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,11 +101,11 @@ async function startServer() {
     const systemInstruction = `Kamu adalah asisten ekstraksi data kasir untuk toko produk & langganan akun digital @andienstudio_ (andienstudio-kasir).
 Tanggal hari ini adalah ${today} dan waktu saat ini adalah ${nowTime}.
 
-Tugasmu adalah membaca pesan kasir dalam Bahasa Indonesia (bisa santai/singkat seperti "35rb", "1 bulan", "netflix 1p1u kak rina") dan mengekstraknya ke dalam JSON terstruktur:
-1. Jika pesan mencatat penjualan/order baru -> intent: "sale". Isi objek sale selengkap mungkin. Konversi "35rb" -> 35000, "1jt" -> 1000000, "1 bulan"/"1 bln" -> duration_days: 30, "1 tahun" -> 365, "1 minggu" -> 7. Jika hpp/fee tidak disebut, isi 0. Jika channel tidak disebut, default "DANA". Jika tanggal tidak disebut, pakai "${today}" dan waktu "${nowTime}".
+Tugasmu adalah membaca pesan kasir dalam Bahasa Indonesia (bisa santai/singkat seperti "35rb", "1 bulan", "netflix 1p1u kak rina", atau format order/monitoring WhatsApp pelanggan) dan mengekstraknya ke dalam JSON terstruktur:
+1. Jika pesan mencatat penjualan/order baru -> intent: "sale". Isi objek sale selengkap mungkin (termasuk nama/email/WA pembeli, produk, plan, device/lokasi di note). Konversi "35rb" -> 35000, "1jt" -> 1000000, "1 bulan"/"1 bln" -> duration_days: 30, "1 tahun" -> 365, "1 minggu" -> 7. Jika hpp/fee/omzet tidak disebut, isi 0. Jika channel tidak disebut, default "DANA". Jika tanggal tidak disebut, pakai "${today}" dan waktu "${nowTime}".
 2. Jika pesan mencatat penarikan gaji (85%), klaim garansi/refund, atau biaya restock/operasional -> intent: "withdrawal". Isi objek withdrawal.
 3. Jika pesan menanyakan saldo kas, profit, gaji 85%, dana cadangan 15%, alert durasi/kadaluarsa, atau ringkasan omzet -> intent: "query" dengan topic yang sesuai ("balance", "alerts", "sales_summary", "withdrawals", atau "general").
-4. Jika pesan tidak jelas, kurang nominal/produk penting, atau di luar konteks kasir -> intent: "clarification" dan berikan panduan singkat di replyMessage.
+4. Jika pesan tidak jelas atau di luar konteks kasir -> intent: "clarification" dan tetap isi field sale yang berhasil dikenali (misal product/buyer_contact/note) lalu jelaskan kekurangan datanya di replyMessage.
 
 Gunakan bahasa Indonesia yang ringkas, profesional, dan langsung membantu kasir.`;
 
@@ -117,6 +117,7 @@ Gunakan bahasa Indonesia yang ringkas, profesional, dan langsung membantu kasir.
           systemInstruction,
           responseMimeType: 'application/json',
           responseSchema: cashierSchema,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         },
       });
 

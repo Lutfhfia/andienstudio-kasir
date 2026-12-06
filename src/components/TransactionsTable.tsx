@@ -6,6 +6,7 @@ import {
   Download,
   Edit3,
   Plus,
+  ReceiptText,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -131,15 +132,20 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({
   };
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl">
+    <section className="bg-white border border-slate-200/90 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       <div className="p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Buku Transaksi Penjualan
-          </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Menampilkan {filtered.length} dari {transactions.length} transaksi tercatat.
-          </p>
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+            <ReceiptText className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-900">
+              Buku Transaksi Penjualan
+            </h2>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Menampilkan {filtered.length} dari {transactions.length} transaksi tercatat.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

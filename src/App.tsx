@@ -1,12 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Banknote,
+  BarChart3,
   BellRing,
   BookOpen,
+  Bot,
   Database,
   LayoutDashboard,
   Menu,
   Plus,
+  ShieldCheck,
+  TrendingUp,
   Wallet,
   X,
 } from 'lucide-react';
@@ -38,8 +43,10 @@ import { TransactionsTable } from './components/TransactionsTable';
 import { ExpiryAlertsView } from './components/ExpiryAlertsView';
 import { WithdrawalsView } from './components/WithdrawalsView';
 import { DatabaseSettingsView } from './components/DatabaseSettingsView';
+import { TargetModalBanner } from './components/TargetModalBanner';
+import { FinancialAnalyticsView } from './components/FinancialAnalyticsView';
 
-type NavTab = 'kasir' | 'transaksi' | 'alerts' | 'penarikan' | 'database';
+type NavTab = 'kasir' | 'transaksi' | 'analisa' | 'alerts' | 'penarikan' | 'database';
 
 const STORAGE_KEYS = {
   TX: 'andienstudio_kasir_transactions_v1',
@@ -84,6 +91,8 @@ export default function App() {
   );
 
   const [editingTx, setEditingTx] = useState<SaleTransaction | null>(null);
+  const [draftTx, setDraftTx] = useState<Partial<SaleTransaction> | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [loadingDb, setLoadingDb] = useState(false);
   const [dbReady, setDbReady] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
@@ -138,23 +147,49 @@ export default function App() {
     const totalFee = transactions.reduce((s, t) => s + t.fee, 0);
     const netProfit = totalOmzet - totalHpp - totalFee;
 
+    const salaryWithdrawn = withdrawals
+      .filter((w) => w.wd_type.toLowerCase().includes('gaji') || w.wd_type.toLowerCase().includes('keuntungan'))
+      .reduce((s, w) => s + w.amount, 0);
+
+    const warrantySpent = withdrawals
+      .filter((w) => w.wd_type.toLowerCase().includes('garansi') || w.wd_type.toLowerCase().includes('refund'))
+      .reduce((s, w) => s + w.amount, 0);
+
+    const businessOut = withdrawals
+      .filter(
+        (w) =>
+          !w.wd_type.toLowerCase().includes('gaji') &&
+          !w.wd_type.toLowerCase().includes('keuntungan') &&
+          !w.wd_type.toLowerCase().includes('garansi') &&
+          !w.wd_type.toLowerCase().includes('refund')
+      )
+      .reduce((s, w) => s + w.amount, 0);
+
+    const workingCapital = config.initialCapital + totalHpp - businessOut;
     const totalOut = withdrawals.reduce((s, w) => s + w.amount, 0);
     const cashBalance = config.initialCapital + netProfit - totalOut;
 
     const salaryEntitled = Math.round((Math.max(0, netProfit) * config.salaryPercentage) / 100);
-    const salaryWithdrawn = withdrawals
-      .filter((w) => w.wd_type.toLowerCase().includes('gaji') || w.wd_type.toLowerCase().includes('keuntungan'))
-      .reduce((s, w) => s + w.amount, 0);
     const salaryRemaining = salaryEntitled - salaryWithdrawn;
+
+    const warrantyEntitled = Math.max(0, netProfit) - salaryEntitled;
+    const warrantyRemaining = warrantyEntitled - warrantySpent;
 
     const alertCount = transactions.filter((t) => getDaysRemaining(t.expiry_date) <= 3).length;
     const expiredCount = transactions.filter((t) => getDaysRemaining(t.expiry_date) < 0).length;
 
     return {
       totalOmzet,
+      totalHpp,
       netProfit,
+      workingCapital,
       cashBalance,
+      salaryEntitled,
+      salaryWithdrawn,
       salaryRemaining,
+      warrantyEntitled,
+      warrantySpent,
+      warrantyRemaining,
       alertCount,
       expiredCount,
     };
@@ -301,6 +336,7 @@ export default function App() {
 
   const navItems: { id: NavTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { id: 'kasir', label: 'Kasir & Order', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'analisa', label: 'Analisa Keuangan', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'transaksi', label: 'Buku Transaksi', icon: <BookOpen className="w-4 h-4" />, count: transactions.length },
     { id: 'alerts', label: 'Alert Durasi', icon: <BellRing className="w-4 h-4" />, count: kpis.alertCount },
     { id: 'penarikan', label: 'Penarikan & Kas', icon: <Wallet className="w-4 h-4" /> },
@@ -309,6 +345,7 @@ export default function App() {
 
   const tabTitles: Record<NavTab, string> = {
     kasir: 'Ringkasan & Form Order',
+    analisa: 'Analisa Keuangan & Grafik',
     transaksi: 'Buku Transaksi',
     alerts: 'Monitor Durasi & Alert',
     penarikan: 'Penarikan & Arus Kas',
@@ -327,25 +364,42 @@ export default function App() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 lg:translate-x-0 ${
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-slate-950 text-slate-200 border-r border-slate-800/80 flex flex-col transition-transform duration-200 lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-6 flex items-center justify-between border-b border-slate-100">
-          <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-            andienstudio-kasir
-          </span>
+        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800/80">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <svg
+              viewBox="0 0 28 28"
+              fill="none"
+              aria-hidden="true"
+              className="w-7 h-7 shrink-0"
+            >
+              <rect width="28" height="28" rx="7" fill="#0F766E" />
+              <path
+                d="M8.5 9.5H19.5M8.5 14H16M8.5 18.5H13.5"
+                stroke="#FFFFFF"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <circle cx="19" cy="18.5" r="2" fill="#5EEAD4" />
+            </svg>
+            <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap truncate">
+              andienstudio
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Tutup menu"
-            className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900"
+            className="lg:hidden p-1.5 text-slate-400 hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 p-3.5 space-y-1">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -358,22 +412,24 @@ export default function App() {
                 }}
                 className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                   active
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    ? 'bg-white/10 text-white'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
                 }`}
               >
                 <span className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-                  {item.icon}
+                  <span className={active ? 'text-teal-400' : 'text-slate-400'}>
+                    {item.icon}
+                  </span>
                   {item.label}
                 </span>
                 {typeof item.count === 'number' && item.count > 0 && (
                   <span
                     className={`font-mono tabular-nums text-xs ${
                       active
-                        ? 'text-slate-300'
+                        ? 'text-teal-300'
                         : item.id === 'alerts'
-                        ? 'text-amber-700 font-semibold'
-                        : 'text-slate-400'
+                        ? 'text-amber-400 font-semibold'
+                        : 'text-slate-500'
                     }`}
                   >
                     {item.count}
@@ -384,8 +440,8 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 text-xs text-slate-500 space-y-1">
-          <div className="font-medium text-slate-800">{config.storeName}</div>
+        <div className="p-4 border-t border-slate-800/80 text-xs text-slate-400 space-y-1">
+          <div className="font-medium text-slate-200">{config.storeName}</div>
           <div>
             {dbReady
               ? 'Supabase terhubung'
@@ -448,91 +504,102 @@ export default function App() {
           </div>
         )}
 
-        <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+          {(activeTab === 'kasir' || activeTab === 'analisa') && (
+            <TargetModalBanner
+              workingCapital={kpis.workingCapital}
+              targetCapital={config.targetCapital}
+              initialCapital={config.initialCapital}
+              alertCount={kpis.alertCount}
+              autoLockSalary={config.autoLockSalary}
+              onToggleAutoLock={async (nextVal) => {
+                await handleSaveConfig({ ...config, autoLockSalary: nextVal });
+              }}
+              onClickAlerts={() => setActiveTab('alerts')}
+            />
+          )}
+
           {activeTab === 'kasir' && (
             <>
-              {/* 4-Column KPI Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
-                  <span className="text-xs font-medium text-slate-500">Saldo Kas Bersih</span>
-                  <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-                    {formatIDR(kpis.cashBalance)}
+              {/* Compact 2x2 KPI Strip (2 atas, 2 bawah) */}
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+                      Total Omzet Masuk
+                    </span>
+                    <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-slate-900 truncate">
+                      {formatIDR(kpis.totalOmzet)}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      {transactions.length} transaksi tercatat
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Modal + laba bersih - penarikan
-                  </p>
+                  <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                    <TrendingUp className="w-4 h-4" />
+                  </div>
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
-                  <span className="text-xs font-medium text-slate-500">Total Omzet</span>
-                  <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-                    {formatIDR(kpis.totalOmzet)}
+                <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[11px] sm:text-xs font-medium text-indigo-700">
+                      1. Wadah Bisnis (Modal)
+                    </span>
+                    <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-indigo-700 truncate">
+                      {formatIDR(kpis.workingCapital)}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      Modal awal + HPP kembali
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Laba bersih {formatIDR(kpis.netProfit)}
-                  </p>
+                  <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                    <Wallet className="w-4 h-4" />
+                  </div>
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
-                  <span className="text-xs font-medium text-slate-500">
-                    Sisa Hak Gaji ({config.salaryPercentage}%)
-                  </span>
-                  <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-emerald-700">
-                    {formatIDR(kpis.salaryRemaining)}
+                <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[11px] sm:text-xs font-medium text-amber-700">
+                      2. Sisa Cadangan ({100 - config.salaryPercentage}%)
+                    </span>
+                    <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-amber-700 truncate">
+                      {formatIDR(kpis.warrantyRemaining)}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      Akumulasi {formatIDR(kpis.warrantyEntitled)} · Terpakai {formatIDR(kpis.warrantySpent)}
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Siap ditarik kapan saja
-                  </p>
+                  <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('alerts')}
-                  className="text-left bg-white border border-slate-200 hover:border-slate-300 rounded-xl p-5 transition-colors cursor-pointer"
-                >
-                  <span className="text-xs font-medium text-slate-500">Alert Durasi Akun</span>
-                  <div
-                    className={`mt-2 text-2xl font-semibold font-mono tabular-nums ${
-                      kpis.expiredCount > 0
-                        ? 'text-red-700'
-                        : kpis.alertCount > 0
-                        ? 'text-amber-700'
-                        : 'text-slate-900'
-                    }`}
-                  >
-                    {kpis.alertCount} akun
+                <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[11px] sm:text-xs font-medium text-emerald-700">
+                      3. Sisa Hak Gaji ({config.salaryPercentage}%)
+                    </span>
+                    <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-emerald-700 truncate">
+                      {formatIDR(kpis.salaryRemaining)}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      Akumulasi {formatIDR(kpis.salaryEntitled)} · Diambil {formatIDR(kpis.salaryWithdrawn)}
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {kpis.expiredCount > 0
-                      ? `${kpis.expiredCount} kadaluarsa · Perlu follow-up`
-                      : kpis.alertCount > 0
-                      ? 'Jatuh tempo <= 3 hari lagi'
-                      : 'Semua langganan aman'}
-                  </p>
-                </button>
+                  <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                    <Banknote className="w-4 h-4" />
+                  </div>
+                </div>
               </div>
 
-              {/* Primary Workspace Split: Order Checkout Form + AI Chat Cashier */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-                <div className="lg:col-span-7">
-                  <OrderFormPanel
-                    salaryPercentage={config.salaryPercentage}
-                    editingTx={editingTx}
-                    onCancelEdit={() => setEditingTx(null)}
-                    onSaveOrder={handleSaveOrder}
-                  />
-                </div>
-                <div className="lg:col-span-5">
-                  <ChatCashierPanel
-                    transactions={transactions}
-                    withdrawals={withdrawals}
-                    initialCapital={config.initialCapital}
-                    salaryPercentage={config.salaryPercentage}
-                    onSaveSale={(tx) => handleSaveOrder(tx, false)}
-                    onSaveWithdrawal={handleSaveWithdrawal}
-                  />
-                </div>
-              </div>
+              {/* Order Checkout Form */}
+              <OrderFormPanel
+                salaryPercentage={config.salaryPercentage}
+                editingTx={editingTx}
+                draftTx={draftTx}
+                onCancelEdit={() => setEditingTx(null)}
+                onSaveOrder={handleSaveOrder}
+              />
 
               {/* Recent Transactions Table */}
               <TransactionsTable
@@ -548,6 +615,14 @@ export default function App() {
                 onSeedSample={handleSeedSample}
               />
             </>
+          )}
+
+          {activeTab === 'analisa' && (
+            <FinancialAnalyticsView
+              transactions={transactions}
+              withdrawals={withdrawals}
+              initialCapital={config.initialCapital}
+            />
           )}
 
           {activeTab === 'transaksi' && (
@@ -578,6 +653,7 @@ export default function App() {
               withdrawals={withdrawals}
               initialCapital={config.initialCapital}
               salaryPercentage={config.salaryPercentage}
+              autoLockBlocked={config.autoLockSalary && kpis.workingCapital < config.targetCapital}
               onSaveWithdrawal={handleSaveWithdrawal}
               onDeleteWithdrawal={handleDeleteWithdrawal}
             />
@@ -605,6 +681,39 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Floating AI Chat Popover */}
+      {chatOpen && (
+        <div className="fixed bottom-20 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[410px]">
+          <ChatCashierPanel
+            transactions={transactions}
+            withdrawals={withdrawals}
+            initialCapital={config.initialCapital}
+            salaryPercentage={config.salaryPercentage}
+            onSaveSale={(tx) => handleSaveOrder(tx, false)}
+            onSaveWithdrawal={handleSaveWithdrawal}
+            onPrefillOrder={(draft) => {
+              setEditingTx(null);
+              setDraftTx({ ...draft });
+              setActiveTab('kasir');
+              setChatOpen(false);
+              setTimeout(() => document.getElementById('omzet')?.focus(), 50);
+            }}
+            onClose={() => setChatOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Floating AI Chat Action Icon */}
+      <button
+        type="button"
+        onClick={() => setChatOpen((prev) => !prev)}
+        aria-label={chatOpen ? 'Tutup asisten chat AI' : 'Buka asisten chat AI'}
+        title="Asisten Kasir AI"
+        className="fixed bottom-5 right-5 z-40 w-12 h-12 rounded-full bg-slate-950 hover:bg-teal-800 text-white shadow-lg ring-1 ring-white/15 flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
+      >
+        {chatOpen ? <X className="w-5 h-5" /> : <Bot className="w-5 h-5 text-teal-300" />}
+      </button>
     </div>
   );
 }

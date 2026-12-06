@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Send, CheckCircle2, AlertCircle, Bot, X } from 'lucide-react';
 import type {
   ParsedChatResponse,
   SaleTransaction,
@@ -29,6 +29,8 @@ interface ChatCashierPanelProps {
   salaryPercentage: number;
   onSaveSale: (tx: SaleTransaction) => Promise<void>;
   onSaveWithdrawal: (wd: WithdrawalRecord) => Promise<void>;
+  onPrefillOrder?: (draft: Partial<SaleTransaction>) => void;
+  onClose?: () => void;
 }
 
 const SAMPLE_PROMPTS = [
@@ -44,6 +46,8 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
   salaryPercentage,
   onSaveSale,
   onSaveWithdrawal,
+  onPrefillOrder,
+  onClose,
 }) => {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -118,9 +122,19 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: unknown;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          `Server asisten tidak mengembalikan JSON (HTTP ${res.status}). Silakan coba kirim ulang.`
+        );
+      }
+
       if (!res.ok) {
-        throw new Error(data.error || 'Gagal memproses pesan kasir.');
+        const errObj = data as { error?: string };
+        throw new Error(errObj?.error || 'Gagal memproses pesan kasir.');
       }
 
       const parsed = data as ParsedChatResponse;
@@ -198,18 +212,35 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
   };
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col h-full">
-      <div className="pb-4 border-b border-slate-100">
-        <h2 className="text-base font-semibold text-slate-900">
-          Asisten Kasir Pintar
-        </h2>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Ekstraksi otomatis chat order, penarikan, atau cek saldo real-time.
-        </p>
+    <section className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 flex flex-col h-full max-h-[75vh] shadow-2xl">
+      <div className="pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-slate-950 text-teal-300 flex items-center justify-center shrink-0 mt-0.5">
+            <Bot className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-sm sm:text-base font-bold text-slate-900">
+              Asisten Kasir Pintar
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Ekstraksi chat order, penarikan, atau cek saldo real-time.
+            </p>
+          </div>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup asisten chat"
+            className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Message List */}
-      <div className="flex-1 overflow-y-auto py-4 space-y-3 min-h-[280px] max-h-[420px]">
+      <div className="flex-1 overflow-y-auto py-3 space-y-3 min-h-[220px] max-h-[380px]">
         {messages.map((m) => (
           <div
             key={m.id}
@@ -232,44 +263,73 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
               <span>{m.text}</span>
 
               {/* Parsed Action Preview */}
-              {m.parsed && (m.parsed.intent === 'sale' || m.parsed.intent === 'withdrawal') && (
-                <div className="mt-3 pt-3 border-t border-slate-200 space-y-2 text-xs">
-                  {m.parsed.intent === 'sale' ? (
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-700">
-                      <span>Produk: <strong className="text-slate-900">{m.parsed.sale.product || '-'}</strong></span>
-                      <span>Pembeli: <strong className="text-slate-900">{m.parsed.sale.buyer_contact || '-'}</strong></span>
-                      <span>Omzet: <strong className="font-mono tabular-nums text-emerald-700">{formatIDR(m.parsed.sale.omzet)}</strong></span>
-                      <span>HPP: <strong className="font-mono tabular-nums">{formatIDR(m.parsed.sale.hpp)}</strong></span>
-                      <span>Durasi: <strong className="font-mono tabular-nums">{m.parsed.sale.duration_days} hari</strong></span>
-                      <span>Channel: <strong>{m.parsed.sale.channel}</strong></span>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-700">
-                      <span>Jenis: <strong className="text-slate-900">{m.parsed.withdrawal.wd_type}</strong></span>
-                      <span>Nominal: <strong className="font-mono tabular-nums text-red-700">{formatIDR(m.parsed.withdrawal.amount)}</strong></span>
-                      <span>Channel: <strong>{m.parsed.withdrawal.channel}</strong></span>
-                      <span>Tanggal: <strong className="font-mono tabular-nums">{m.parsed.withdrawal.wd_date}</strong></span>
-                    </div>
-                  )}
-
-                  <div className="pt-1">
-                    {m.saved ? (
-                      <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Tersimpan ke buku kas
-                      </span>
+              {m.parsed &&
+                (m.parsed.intent === 'sale' ||
+                  m.parsed.intent === 'withdrawal' ||
+                  (m.parsed.intent === 'clarification' &&
+                    Boolean(m.parsed.sale?.product || m.parsed.sale?.buyer_contact))) && (
+                  <div className="mt-3 pt-3 border-t border-slate-200 space-y-2 text-xs">
+                    {m.parsed.intent === 'withdrawal' ? (
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-700">
+                        <span>Jenis: <strong className="text-slate-900">{m.parsed.withdrawal.wd_type}</strong></span>
+                        <span>Nominal: <strong className="font-mono tabular-nums text-red-700">{formatIDR(m.parsed.withdrawal.amount)}</strong></span>
+                        <span>Channel: <strong>{m.parsed.withdrawal.channel}</strong></span>
+                        <span>Tanggal: <strong className="font-mono tabular-nums">{m.parsed.withdrawal.wd_date}</strong></span>
+                      </div>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleConfirmSave(m.id, m.parsed!)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors cursor-pointer"
-                      >
-                        Simpan ke Buku Kas
-                      </button>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-700">
+                        <span>Produk: <strong className="text-slate-900">{m.parsed.sale.product || '-'}</strong></span>
+                        <span>Pembeli: <strong className="text-slate-900">{m.parsed.sale.buyer_contact || '-'}</strong></span>
+                        <span>Omzet: <strong className="font-mono tabular-nums text-emerald-700">{formatIDR(m.parsed.sale.omzet)}</strong></span>
+                        <span>HPP: <strong className="font-mono tabular-nums">{formatIDR(m.parsed.sale.hpp)}</strong></span>
+                        <span>Durasi: <strong className="font-mono tabular-nums">{m.parsed.sale.duration_days} hari</strong></span>
+                        <span>Channel: <strong>{m.parsed.sale.channel}</strong></span>
+                      </div>
                     )}
+
+                    <div className="pt-1 flex flex-wrap items-center gap-2">
+                      {m.parsed.intent !== 'clarification' && (
+                        m.saved ? (
+                          <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Tersimpan ke buku kas
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmSave(m.id, m.parsed!)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors cursor-pointer"
+                          >
+                            Simpan ke Buku Kas
+                          </button>
+                        )
+                      )}
+
+                      {onPrefillOrder && m.parsed.intent !== 'withdrawal' && !m.saved && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPrefillOrder({
+                              buyer_contact: m.parsed!.sale.buyer_contact,
+                              product: m.parsed!.sale.product,
+                              category: m.parsed!.sale.category,
+                              tx_date: m.parsed!.sale.tx_date || getTodayDateStr(),
+                              duration_days: m.parsed!.sale.duration_days || 30,
+                              omzet: m.parsed!.sale.omzet || 0,
+                              hpp: m.parsed!.sale.hpp || 0,
+                              fee: m.parsed!.sale.fee || 0,
+                              channel: m.parsed!.sale.channel || 'DANA',
+                              note: m.parsed!.sale.note || '',
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                        >
+                          Isi ke Form Order
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
             </div>
           </div>
         ))}

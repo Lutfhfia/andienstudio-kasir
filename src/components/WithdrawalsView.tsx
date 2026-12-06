@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownLeft, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, Banknote, ShieldCheck, Trash2, Wallet } from 'lucide-react';
 import {
   PAYMENT_CHANNELS,
   WITHDRAWAL_TYPES,
@@ -18,6 +18,7 @@ interface WithdrawalsViewProps {
   withdrawals: WithdrawalRecord[];
   initialCapital: number;
   salaryPercentage: number;
+  autoLockBlocked?: boolean;
   onSaveWithdrawal: (wd: WithdrawalRecord) => Promise<void>;
   onDeleteWithdrawal: (id: string) => Promise<void>;
 }
@@ -27,6 +28,7 @@ export const WithdrawalsView: React.FC<WithdrawalsViewProps> = ({
   withdrawals,
   initialCapital,
   salaryPercentage,
+  autoLockBlocked = false,
   onSaveWithdrawal,
   onDeleteWithdrawal,
 }) => {
@@ -92,8 +94,15 @@ export const WithdrawalsView: React.FC<WithdrawalsViewProps> = ({
     };
   }, [transactions, withdrawals, initialCapital, salaryPercentage]);
 
+  const isSalaryWd =
+    wdType.toLowerCase().includes('gaji') || wdType.toLowerCase().includes('keuntungan');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (autoLockBlocked && isSalaryWd) {
+      setFeedback('Mode Kunci Gaji aktif: penarikan gaji ditahan sampai target modal aman tercapai.');
+      return;
+    }
     const numAmount = Number(amount);
     if (!numAmount || numAmount <= 0) {
       setFeedback('Nominal penarikan harus lebih dari 0.');
@@ -126,50 +135,70 @@ export const WithdrawalsView: React.FC<WithdrawalsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Financial Split Overview */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <span className="text-xs font-medium text-slate-500">Saldo Kas Bersih</span>
-          <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-            {formatIDR(summary.cashBalance)}
+      {/* Financial Split Overview (2 atas, 2 bawah) */}
+      <div className="grid grid-cols-2 gap-3.5">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">Saldo Kas Bersih</span>
+            <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-slate-900 truncate">
+              {formatIDR(summary.cashBalance)}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+              Modal {formatIDR(initialCapital)} + Laba - Keluar
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Modal {formatIDR(initialCapital)} + Laba - Keluar
-          </p>
+          <div className="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+            <Wallet className="w-4 h-4" />
+          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <span className="text-xs font-medium text-slate-500">
-            Sisa Hak Gaji ({salaryPercentage}%)
-          </span>
-          <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-emerald-700">
-            {formatIDR(summary.salaryRemaining)}
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Sisa Hak Gaji ({salaryPercentage}%)
+            </span>
+            <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-emerald-700 truncate">
+              {formatIDR(summary.salaryRemaining)}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+              Ditarik {formatIDR(summary.salaryWithdrawn)} dari {formatIDR(summary.salaryEntitled)}
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Sudah ditarik {formatIDR(summary.salaryWithdrawn)} dari {formatIDR(summary.salaryEntitled)}
-          </p>
+          <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <Banknote className="w-4 h-4" />
+          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <span className="text-xs font-medium text-slate-500">
-            Dana Cadangan ({100 - salaryPercentage}%)
-          </span>
-          <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-            {formatIDR(summary.reserveRemaining)}
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Dana Cadangan ({100 - salaryPercentage}%)
+            </span>
+            <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-slate-900 truncate">
+              {formatIDR(summary.reserveRemaining)}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+              Klaim garansi {formatIDR(summary.warrantySpent)}
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Klaim garansi terpakai {formatIDR(summary.warrantySpent)}
-          </p>
+          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <span className="text-xs font-medium text-slate-500">Total Penarikan & Keluar</span>
-          <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-red-700">
-            {formatIDR(summary.totalOut)}
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">Total Penarikan</span>
+            <div className="mt-1 text-base sm:text-xl font-bold font-mono tabular-nums text-red-700 truncate">
+              {formatIDR(summary.totalOut)}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+              {withdrawals.length} catatan penarikan
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {withdrawals.length} catatan penarikan
-          </p>
+          <div className="w-9 h-9 rounded-lg bg-red-50 text-red-700 flex items-center justify-center shrink-0">
+            <ArrowDownLeft className="w-4 h-4" />
+          </div>
         </div>
       </div>
 

@@ -7,6 +7,7 @@ import {
   Copy,
   Database,
   RefreshCw,
+  SlidersHorizontal,
   AlertCircle,
 } from 'lucide-react';
 import type { AppConfig, SaleTransaction, WithdrawalRecord } from '../types/kasir';
@@ -127,14 +128,19 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
   return (
     <div className="space-y-6 max-w-4xl">
       {/* Store & Supabase Form */}
-      <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
-        <div className="pb-4 border-b border-slate-100">
-          <h2 className="text-base font-semibold text-slate-900">
-            Pengaturan Toko & Koneksi Supabase
-          </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Atur modal awal, persentase gaji, dan hubungkan Form Order langsung ke database Supabase kamu.
-          </p>
+      <form onSubmit={handleSave} className="bg-white border border-slate-200/90 rounded-xl p-6 space-y-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="pb-4 border-b border-slate-100 flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+            <SlidersHorizontal className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-900">
+              Pengaturan Toko & Koneksi Supabase
+            </h2>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Atur modal awal, persentase gaji, dan hubungkan Form Order langsung ke database Supabase kamu.
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
