@@ -32,7 +32,8 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
     const netProfit = totalOmzet - totalHpp - totalFee;
 
     const avgMarginPct = totalOmzet > 0 ? (netProfit / totalOmzet) * 100 : 0;
-    const avgProfitPerTx = transactions.length > 0 ? netProfit / transactions.length : 0;
+    const paidCount = transactions.filter((t) => t.omzet > 0).length;
+    const avgProfitPerTx = paidCount > 0 ? netProfit / paidCount : 0;
     const capitalTurnover = initialCapital > 0 ? totalOmzet / initialCapital : 0;
 
     // Group by tx_date for trend chart (last 8 active dates sorted ascending)

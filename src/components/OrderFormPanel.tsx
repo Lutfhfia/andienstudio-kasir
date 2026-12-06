@@ -45,6 +45,7 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
   const [channel, setChannel] = useState('DANA');
   const [note, setNote] = useState('');
   const [proofDone, setProofDone] = useState(false);
+  const [monitorOnly, setMonitorOnly] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -118,12 +119,13 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
     setChannel('DANA');
     setNote('');
     setProofDone(false);
+    setMonitorOnly(false);
     if (editingTx) onCancelEdit();
   };
 
-  const numOmzet = Number(omzet) || 0;
-  const numHpp = Number(hpp) || 0;
-  const numFee = Number(fee) || 0;
+  const numOmzet = monitorOnly ? 0 : Number(omzet) || 0;
+  const numHpp = monitorOnly ? 0 : Number(hpp) || 0;
+  const numFee = monitorOnly ? 0 : Number(fee) || 0;
   const netProfit = numOmzet - numHpp - numFee;
   const salaryShare = netProfit > 0 ? Math.round((netProfit * salaryPercentage) / 100) : 0;
   const reserveShare = netProfit > 0 ? netProfit - salaryShare : 0;
@@ -152,7 +154,7 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
       hpp: numHpp,
       fee: numFee,
       channel,
-      note: note.trim(),
+      note: note.trim() || (monitorOnly ? 'Pantau durasi / garansi' : ''),
       created_at: editingTx?.created_at || new Date().toISOString(),
     };
 
@@ -334,7 +336,7 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
                 Durasi Aktif (Hari)
               </label>
               <div className="flex items-center gap-1">
-                {[7, 30, 90, 365].map((d) => (
+                {[7, 30, 90, 180, 365].map((d) => (
                   <button
                     key={d}
                     type="button"
@@ -342,7 +344,7 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
                       setDurationDays(d);
                       setExpiryManual(false);
                     }}
-                    className={`px-1.5 py-0.5 text-[11px] font-mono tabular-nums rounded border transition-colors ${
+                    className={`px-1.5 py-0.5 text-[11px] font-mono tabular-nums rounded border transition-colors cursor-pointer ${
                       durationDays === d
                         ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -383,53 +385,72 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Toggle Pantau Durasi / Garansi Saja */}
+        <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer select-none">
           <div>
-            <label htmlFor="omzet" className="block text-xs font-medium text-slate-700 mb-1.5">
-              Harga Jual / Omzet (Rp) *
-            </label>
-            <input
-              id="omzet"
-              type="number"
-              min={0}
-              required
-              value={omzet}
-              onChange={(e) => setOmzet(e.target.value)}
-              placeholder="35000"
-              className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
-            />
+            <div className="text-xs font-semibold text-slate-800">
+              Catat untuk Pantau Durasi &amp; Alert Garansi Saja (Rp 0)
+            </div>
+            <div className="text-[11px] text-slate-500">
+              Cocok untuk order lama yang lupa harga jual &amp; modalnya—tidak memengaruhi saldo kas atau omzet.
+            </div>
           </div>
+          <input
+            type="checkbox"
+            checked={monitorOnly}
+            onChange={(e) => setMonitorOnly(e.target.checked)}
+            className="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600 shrink-0"
+          />
+        </label>
 
-          <div>
-            <label htmlFor="hpp" className="block text-xs font-medium text-slate-700 mb-1.5">
-              Modal / HPP (Rp)
-            </label>
-            <input
-              id="hpp"
-              type="number"
-              min={0}
-              value={hpp}
-              onChange={(e) => setHpp(e.target.value)}
-              placeholder="18000"
-              className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
-            />
-          </div>
+        {!monitorOnly && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="omzet" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Harga Jual / Omzet (Rp)
+              </label>
+              <input
+                id="omzet"
+                type="number"
+                min={0}
+                value={omzet}
+                onChange={(e) => setOmzet(e.target.value)}
+                placeholder="35000 (atau 0)"
+                className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+              />
+            </div>
 
-          <div>
-            <label htmlFor="fee" className="block text-xs font-medium text-slate-700 mb-1.5">
-              Biaya Admin / Fee (Rp)
-            </label>
-            <input
-              id="fee"
-              type="number"
-              min={0}
-              value={fee}
-              onChange={(e) => setFee(e.target.value)}
-              placeholder="0"
-              className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
-            />
+            <div>
+              <label htmlFor="hpp" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Modal / HPP (Rp)
+              </label>
+              <input
+                id="hpp"
+                type="number"
+                min={0}
+                value={hpp}
+                onChange={(e) => setHpp(e.target.value)}
+                placeholder="18000 (atau 0)"
+                className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="fee" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Biaya Admin / Fee (Rp)
+              </label>
+              <input
+                id="fee"
+                type="number"
+                min={0}
+                value={fee}
+                onChange={(e) => setFee(e.target.value)}
+                placeholder="0"
+                className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
           <div>
