@@ -112,15 +112,22 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
     setLoading(true);
 
     try {
-      const res = await fetch('/api/parse-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: text,
-          currentDate: getTodayDateStr(),
-          currentTime: getNowTimeStr(),
-        }),
-      });
+      const callApi = () =>
+        fetch('/api/parse-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: text,
+            currentDate: getTodayDateStr(),
+            currentTime: getNowTimeStr(),
+          }),
+        });
+
+      let res = await callApi();
+      if (res.status === 404 || res.status === 502 || res.status === 503) {
+        await new Promise((r) => setTimeout(r, 1200));
+        res = await callApi();
+      }
 
       const rawText = await res.text();
       let data: unknown;
@@ -128,7 +135,9 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
         data = JSON.parse(rawText);
       } catch {
         throw new Error(
-          `Server asisten tidak mengembalikan JSON (HTTP ${res.status}). Silakan coba kirim ulang.`
+          res.status === 404
+            ? 'Endpoint asisten sedang memuat ulang. Silakan kirim ulang pesan beberapa detik lagi.'
+            : `Server asisten sedang sibuk (HTTP ${res.status}). Silakan coba kirim ulang.`
         );
       }
 

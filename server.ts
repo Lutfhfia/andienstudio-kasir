@@ -109,17 +109,57 @@ Tugasmu adalah membaca pesan kasir dalam Bahasa Indonesia (bisa santai/singkat s
 
 Gunakan bahasa Indonesia yang ringkas, profesional, dan langsung membantu kasir.`;
 
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+    const runExtraction = async (modelName: string, thinkingLevel: ThinkingLevel) => {
+      return ai.models.generateContent({
+        model: modelName,
         contents: message,
         config: {
           systemInstruction,
           responseMimeType: 'application/json',
           responseSchema: cashierSchema,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: { thinkingLevel },
         },
       });
+    };
+
+    const isTransientError = (err: unknown): boolean => {
+      const text = err instanceof Error ? err.message : String(err ?? '');
+      return (
+        text.includes('503') ||
+        text.includes('UNAVAILABLE') ||
+        text.includes('429') ||
+        text.includes('high demand') ||
+        text.includes('ECONNRESET')
+      );
+    };
+
+    try {
+      let response;
+      const attempts: { model: string; level: ThinkingLevel; delayMs: number }[] = [
+        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, delayMs: 0 },
+        { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, delayMs: 700 },
+        { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, delayMs: 1200 },
+      ];
+
+      let lastErr: unknown;
+      for (const attempt of attempts) {
+        if (attempt.delayMs > 0) {
+          await new Promise((r) => setTimeout(r, attempt.delayMs));
+        }
+        try {
+          response = await runExtraction(attempt.model, attempt.level);
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!isTransientError(err)) {
+            throw err;
+          }
+        }
+      }
+
+      if (!response) {
+        throw lastErr ?? new Error('Model sedang mengalami lonjakan permintaan (503).');
+      }
 
       const rawText = (response.text ?? '').trim();
       const parsed = JSON.parse(rawText);
@@ -127,6 +167,12 @@ Gunakan bahasa Indonesia yang ringkas, profesional, dan langsung membantu kasir.
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memproses pesan dengan Gemini.';
       console.error('Gemini parse-chat error:', msg);
+      if (isTransientError(err)) {
+        res.status(503).json({
+          error: 'Server AI sedang mengalami lonjakan trafik sementara (503). Silakan klik kirim ulang dalam beberapa detik.',
+        });
+        return;
+      }
       res.status(500).json({ error: msg });
     }
   });
