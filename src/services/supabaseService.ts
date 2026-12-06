@@ -2,21 +2,26 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AppConfig, SaleTransaction, WithdrawalRecord } from '../types/kasir';
 import { normalizeSupabaseUrl } from '../utils/format';
 
-export const SUPABASE_SQL_SETUP = `-- Jalankan di Supabase SQL Editor untuk mengaktifkan akses aplikasi ke tabel yang sudah ada:
+export const SUPABASE_SQL_SETUP = `-- Jalankan di Supabase Dashboard > SQL Editor untuk membuka akses tabel bagi aplikasi:
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.transactions TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.withdrawals TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_config TO anon, authenticated;
+
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.withdrawals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_config ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow all transactions" ON public.transactions;
-CREATE POLICY "Allow all transactions" ON public.transactions FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all transactions" ON public.transactions FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Allow all withdrawals" ON public.withdrawals;
-CREATE POLICY "Allow all withdrawals" ON public.withdrawals FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all withdrawals" ON public.withdrawals FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Allow all app_config" ON public.app_config;
-CREATE POLICY "Allow all app_config" ON public.app_config FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all app_config" ON public.app_config FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
--- Jika belum pernah insert baris awal app_config:
+-- Baris awal konfigurasi jika belum ada:
 INSERT INTO public.app_config (id, initial_capital, target_capital, auto_lock_salary)
 VALUES (1, 86000, 300000, false)
 ON CONFLICT (id) DO NOTHING;`;
