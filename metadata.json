@@ -1,0 +1,6 @@
+{
+  "name": "AndienStudio Kasir",
+  "description": "Aplikasi kasir, pencatatan keuangan, dan monitor durasi langganan akun digital untuk @andienstudio_ dengan integrasi Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
