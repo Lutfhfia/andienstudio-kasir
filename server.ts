@@ -82,11 +82,12 @@ async function startServer() {
   app.use(express.json({ limit: '1mb' }));
 
   app.post('/api/parse-chat', async (req, res) => {
-    const { message, currentDate, currentTime } = req.body ?? {};
-    if (!message || typeof message !== 'string') {
+    const { message: rawMessage, currentDate, currentTime } = req.body ?? {};
+    if (!rawMessage || typeof rawMessage !== 'string') {
       res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
       return;
     }
+    const message = rawMessage.normalize('NFKC');
 
     if (!process.env.GEMINI_API_KEY) {
       res.status(503).json({

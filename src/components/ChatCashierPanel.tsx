@@ -136,7 +136,7 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
       } catch {
         throw new Error(
           res.status === 404
-            ? 'Endpoint asisten sedang memuat ulang. Silakan kirim ulang pesan beberapa detik lagi.'
+            ? 'Endpoint /api/parse-chat belum aktif (404). Jika deploy di Vercel, pastikan folder api/parse-chat.ts ikut ter-deploy dan GEMINI_API_KEY sudah diisi di Environment Variables Vercel.'
             : `Server asisten sedang sibuk (HTTP ${res.status}). Silakan coba kirim ulang.`
         );
       }
