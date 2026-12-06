@@ -42,7 +42,7 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
   const [omzet, setOmzet] = useState('');
   const [hpp, setHpp] = useState('');
   const [fee, setFee] = useState('0');
-  const [channel, setChannel] = useState('DANA');
+  const [channel, setChannel] = useState('QRIS');
   const [note, setNote] = useState('');
   const [proofDone, setProofDone] = useState(false);
   const [monitorOnly, setMonitorOnly] = useState(false);
@@ -116,7 +116,7 @@ export const OrderFormPanel: React.FC<OrderFormPanelProps> = ({
     setOmzet('');
     setHpp('');
     setFee('0');
-    setChannel('DANA');
+    setChannel('QRIS');
     setNote('');
     setProofDone(false);
     setMonitorOnly(false);

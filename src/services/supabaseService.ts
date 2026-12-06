@@ -75,7 +75,7 @@ function computeTxColumns(tx: SaleTransaction) {
     warranty_15,
     salary_85,
     margin_pct,
-    channel: tx.channel || 'DANA',
+    channel: tx.channel || 'QRIS',
     note: tx.note || '',
   };
 }
@@ -183,7 +183,7 @@ export async function fetchAllFromSupabase(url: string, key: string): Promise<{
     warranty_15: row.warranty_15 != null ? Number(row.warranty_15) : undefined,
     salary_85: row.salary_85 != null ? Number(row.salary_85) : undefined,
     margin_pct: row.margin_pct != null ? Number(row.margin_pct) : undefined,
-    channel: String(row.channel ?? 'DANA'),
+    channel: String(row.channel ?? 'QRIS'),
     note: String(row.note ?? ''),
     created_at: row.created_at ? String(row.created_at) : undefined,
     synced: true,
@@ -195,7 +195,7 @@ export async function fetchAllFromSupabase(url: string, key: string): Promise<{
     wd_date: String(row.wd_date ?? ''),
     wd_time: String(row.wd_time ?? '00:00:00'),
     amount: Number(row.amount ?? 0),
-    channel: String(row.channel ?? 'DANA'),
+    channel: String(row.channel ?? 'QRIS'),
     note: String(row.note ?? ''),
     created_at: row.created_at ? String(row.created_at) : undefined,
     synced: true,
@@ -237,7 +237,7 @@ export async function upsertWithdrawalToSupabase(url: string, key: string, wd: W
     wd_date: wd.wd_date,
     wd_time: wd.wd_time || '00:00:00',
     amount: Number(wd.amount) || 0,
-    channel: wd.channel || 'DANA',
+    channel: wd.channel || 'QRIS',
     note: wd.note || '',
   });
 
@@ -290,7 +290,7 @@ export async function pushAllToSupabase(
         wd_date: wd.wd_date,
         wd_time: wd.wd_time || '00:00:00',
         amount: Number(wd.amount) || 0,
-        channel: wd.channel || 'DANA',
+        channel: wd.channel || 'QRIS',
         note: wd.note || '',
       }))
     );

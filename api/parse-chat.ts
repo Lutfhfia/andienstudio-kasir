@@ -36,7 +36,7 @@ const cashierSchema = {
         omzet: { type: Type.NUMBER, description: 'Harga jual total dalam Rupiah (angka saja).' },
         hpp: { type: Type.NUMBER, description: 'Modal/HPP akun dalam Rupiah (angka saja).' },
         fee: { type: Type.NUMBER, description: 'Biaya admin/payment fee dalam Rupiah.' },
-        channel: { type: Type.STRING, description: 'Metode bayar: DANA, QRIS, BCA, BRI, SeaBank, GoPay, OVO, ShopeePay, atau Cash.' },
+        channel: { type: Type.STRING, description: 'Metode bayar: QRIS, DANA, BCA, BRI, SeaBank, GoPay, OVO, ShopeePay, atau Cash. Default QRIS jika tidak disebut.' },
         note: { type: Type.STRING, description: 'Catatan tambahan seperti nama tim, email akun, device, atau keterangan garansi.' },
       },
       required: ['buyer_contact', 'product', 'category', 'tx_date', 'tx_time', 'duration_days', 'omzet', 'hpp', 'fee', 'channel', 'note'],
@@ -51,7 +51,7 @@ const cashierSchema = {
         wd_date: { type: Type.STRING, description: 'Tanggal penarikan format YYYY-MM-DD.' },
         wd_time: { type: Type.STRING, description: 'Waktu penarikan format HH:mm:ss.' },
         amount: { type: Type.NUMBER, description: 'Nominal penarikan dalam Rupiah.' },
-        channel: { type: Type.STRING, description: 'Channel: DANA, QRIS, BCA, BRI, SeaBank, GoPay, OVO, ShopeePay, atau Cash.' },
+        channel: { type: Type.STRING, description: 'Channel: QRIS, DANA, BCA, BRI, SeaBank, GoPay, OVO, ShopeePay, atau Cash. Default QRIS jika tidak disebut.' },
         note: { type: Type.STRING, description: 'Keterangan penarikan atau klaim garansi.' },
       },
       required: ['wd_type', 'wd_date', 'wd_time', 'amount', 'channel', 'note'],
@@ -133,8 +133,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 Tanggal hari ini adalah ${today} dan waktu saat ini adalah ${nowTime}.
 
 Tugasmu adalah membaca pesan kasir dalam Bahasa Indonesia (bisa santai/singkat seperti "35rb", "1 bulan", "netflix 1p1u kak rina", atau format order/monitoring WhatsApp pelanggan) dan mengekstraknya ke dalam JSON terstruktur:
-1. Jika pesan mencatat penjualan/order baru ATAU mencatat pembelian lama untuk dipantau durasi/garansinya (meski harga jual/modal lupa atau Rp0) -> intent: "sale". Isi objek sale selengkap mungkin (termasuk nama/email/WA pembeli, produk, plan, tim, device/lokasi di note). Konversi "35rb" -> 35000, "1jt" -> 1000000, "1 bulan"/"1 bln" -> duration_days: 30, "6 bulan" -> 180, "1 tahun" -> 365, "1 minggu" -> 7. Jika hpp/fee/omzet tidak disebut atau lupa, isi 0. Jika channel tidak disebut, default "DANA". Jika tanggal tidak disebut, pakai "${today}" dan waktu "${nowTime}".
-2. Jika pesan mencatat penarikan gaji (85%), klaim garansi/refund, atau biaya restock/operasional -> intent: "withdrawal". Isi objek withdrawal.
+1. Jika pesan mencatat penjualan/order baru ATAU mencatat pembelian lama untuk dipantau durasi/garansinya (meski harga jual/modal lupa atau Rp0) -> intent: "sale". Isi objek sale selengkap mungkin (termasuk nama/email/WA pembeli, produk, plan, tim, device/lokasi di note). Konversi "35rb" -> 35000, "1jt" -> 1000000, "1 bulan"/"1 bln" -> duration_days: 30, "6 bulan" -> 180, "1 tahun" -> 365, "1 minggu" -> 7. Jika hpp/fee/omzet tidak disebut atau lupa, isi 0. Jika channel tidak disebut, default "QRIS". Jika tanggal tidak disebut, pakai "${today}" dan waktu "${nowTime}".
+2. Jika pesan mencatat penarikan gaji (85%), klaim garansi/refund, atau biaya restock/operasional -> intent: "withdrawal". Isi objek withdrawal (jika channel tidak disebut, default "QRIS").
 3. Jika pesan menanyakan saldo kas, profit, gaji 85%, dana cadangan 15%, alert durasi/kadaluarsa, atau ringkasan omzet -> intent: "query" dengan topic yang sesuai ("balance", "alerts", "sales_summary", "withdrawals", atau "general").
 4. Jika pesan tidak jelas atau di luar konteks kasir -> intent: "clarification" dan tetap isi field sale yang berhasil dikenali (misal product/buyer_contact/note) lalu jelaskan kekurangan datanya di replyMessage.
 

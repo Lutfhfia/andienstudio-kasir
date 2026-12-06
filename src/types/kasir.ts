@@ -118,8 +118,8 @@ export const PRODUCT_PRESETS: ProductPreset[] = [
 ];
 
 export const PAYMENT_CHANNELS: PaymentChannel[] = [
-  'DANA',
   'QRIS',
+  'DANA',
   'BCA',
   'BRI',
   'SeaBank',

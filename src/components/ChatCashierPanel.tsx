@@ -195,7 +195,7 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
         omzet: Number(s.omzet) || 0,
         hpp: Number(s.hpp) || 0,
         fee: Number(s.fee) || 0,
-        channel: s.channel || 'DANA',
+        channel: s.channel || 'QRIS',
         note: s.note || '',
         created_at: new Date().toISOString(),
       };
@@ -208,7 +208,7 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
         wd_date: w.wd_date || getTodayDateStr(),
         wd_time: w.wd_time || getNowTimeStr(),
         amount: Number(w.amount) || 0,
-        channel: w.channel || 'DANA',
+        channel: w.channel || 'QRIS',
         note: w.note || '',
         created_at: new Date().toISOString(),
       };
@@ -327,7 +327,7 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
                               omzet: m.parsed!.sale.omzet || 0,
                               hpp: m.parsed!.sale.hpp || 0,
                               fee: m.parsed!.sale.fee || 0,
-                              channel: m.parsed!.sale.channel || 'DANA',
+                              channel: m.parsed!.sale.channel || 'QRIS',
                               note: m.parsed!.sale.note || '',
                             })
                           }
