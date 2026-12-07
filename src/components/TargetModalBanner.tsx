@@ -6,6 +6,9 @@ interface TargetModalBannerProps {
   workingCapital: number;
   targetCapital: number;
   initialCapital: number;
+  cashBalance: number;
+  warrantyRemaining: number;
+  salaryPercentage: number;
   alertCount: number;
   autoLockSalary: boolean;
   onToggleAutoLock: (nextValue: boolean) => Promise<void>;
@@ -16,6 +19,9 @@ export const TargetModalBanner: React.FC<TargetModalBannerProps> = ({
   workingCapital,
   targetCapital,
   initialCapital,
+  cashBalance,
+  warrantyRemaining,
+  salaryPercentage,
   alertCount,
   autoLockSalary,
   onToggleAutoLock,
@@ -25,6 +31,7 @@ export const TargetModalBanner: React.FC<TargetModalBannerProps> = ({
   const progressPct = Math.min(100, Math.max(0, (workingCapital / safeTarget) * 100));
   const remaining = Math.max(0, targetCapital - workingCapital);
   const targetReached = workingCapital >= targetCapital;
+  const freeCashOutsideReserve = cashBalance - Math.max(0, warrantyRemaining);
 
   return (
     <section className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -136,12 +143,39 @@ export const TargetModalBanner: React.FC<TargetModalBannerProps> = ({
           />
         </div>
 
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="mt-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-slate-500">
           <span>
             {targetReached
               ? 'Target modal kerja aman sudah terpenuhi.'
               : `Kurang ${formatIDR(remaining)} lagi untuk mencapai target modal aman.`}
           </span>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="text-slate-600">
+              Saldo Kas Riil:{' '}
+              <strong className="font-mono tabular-nums text-teal-800">
+                {formatIDR(cashBalance)}
+              </strong>
+            </span>
+            <span aria-hidden="true" className="text-slate-300">·</span>
+            <span className="text-slate-600">
+              Cadangan {100 - salaryPercentage}%:{' '}
+              <strong className="font-mono tabular-nums text-amber-700">
+                {formatIDR(warrantyRemaining)}
+              </strong>
+            </span>
+            <span aria-hidden="true" className="text-slate-300">·</span>
+            <span className="text-slate-600">
+              Kas Bebas:{' '}
+              <strong
+                className={`font-mono tabular-nums ${
+                  freeCashOutsideReserve >= 0 ? 'text-slate-900' : 'text-red-700'
+                }`}
+              >
+                {formatIDR(freeCashOutsideReserve)}
+              </strong>
+            </span>
+          </div>
         </div>
       </div>
     </section>

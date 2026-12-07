@@ -1,12 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Percent, PieChart, Repeat, TrendingUp } from 'lucide-react';
-import type { SaleTransaction, WithdrawalRecord } from '../types/kasir';
+import {
+  BarChart3,
+  Percent,
+  PieChart,
+  QrCode,
+  Repeat,
+  ShieldCheck,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
+import { isCapitalTopUp, type SaleTransaction, type WithdrawalRecord } from '../types/kasir';
 import { formatIDR, formatShortDate } from '../utils/format';
 
 interface FinancialAnalyticsViewProps {
   transactions: SaleTransaction[];
   withdrawals: WithdrawalRecord[];
   initialCapital: number;
+  salaryPercentage: number;
 }
 
 const CHANNEL_COLORS = [
@@ -22,6 +32,7 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
   transactions,
   withdrawals,
   initialCapital,
+  salaryPercentage,
 }) => {
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
@@ -31,10 +42,32 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
     const totalFee = transactions.reduce((s, t) => s + t.fee, 0);
     const netProfit = totalOmzet - totalHpp - totalFee;
 
+    const capitalAdded = withdrawals
+      .filter((w) => isCapitalTopUp(w.wd_type))
+      .reduce((s, w) => s + w.amount, 0);
+    const totalOut = withdrawals
+      .filter((w) => !isCapitalTopUp(w.wd_type))
+      .reduce((s, w) => s + w.amount, 0);
+
+    const cashBalance = initialCapital + capitalAdded + netProfit - totalOut;
+
+    const salaryEntitled = Math.round((Math.max(0, netProfit) * salaryPercentage) / 100);
+    const warrantyEntitled = Math.max(0, netProfit) - salaryEntitled;
+    const warrantySpent = withdrawals
+      .filter(
+        (w) =>
+          w.wd_type.toLowerCase().includes('garansi') ||
+          w.wd_type.toLowerCase().includes('refund')
+      )
+      .reduce((s, w) => s + w.amount, 0);
+    const warrantyRemaining = warrantyEntitled - warrantySpent;
+    const freeCashBalance = cashBalance - Math.max(0, warrantyRemaining);
+
     const avgMarginPct = totalOmzet > 0 ? (netProfit / totalOmzet) * 100 : 0;
     const paidCount = transactions.filter((t) => t.omzet > 0).length;
     const avgProfitPerTx = paidCount > 0 ? netProfit / paidCount : 0;
-    const capitalTurnover = initialCapital > 0 ? totalOmzet / initialCapital : 0;
+    const totalBaseCapital = initialCapital + capitalAdded;
+    const capitalTurnover = totalBaseCapital > 0 ? totalOmzet / totalBaseCapital : 0;
 
     // Group by tx_date for trend chart (last 8 active dates sorted ascending)
     const dateMap = new Map<string, { date: string; omzet: number; hpp: number; profit: number }>();
@@ -55,20 +88,27 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
       ...dailyTrend.flatMap((d) => [d.omzet, d.hpp, Math.max(0, d.profit)])
     );
 
-    // Channel balance distribution
+    // Real cash balance per channel (starts with initialCapital in QRIS + net cash from sales + capital topups - withdrawals)
     const chMap = new Map<string, number>();
+    if (initialCapital > 0) {
+      chMap.set('QRIS', initialCapital);
+    }
     for (const tx of transactions) {
-      const ch = tx.channel || 'Lainnya';
-      chMap.set(ch, (chMap.get(ch) || 0) + (tx.omzet - tx.fee));
+      const ch = tx.channel || 'QRIS';
+      const netCash = tx.omzet - tx.hpp - tx.fee;
+      chMap.set(ch, (chMap.get(ch) || 0) + netCash);
     }
     for (const wd of withdrawals) {
-      const ch = wd.channel || 'Lainnya';
-      chMap.set(ch, (chMap.get(ch) || 0) - wd.amount);
+      const ch = wd.channel || 'QRIS';
+      const delta = isCapitalTopUp(wd.wd_type) ? wd.amount : -wd.amount;
+      chMap.set(ch, (chMap.get(ch) || 0) + delta);
     }
 
     const channelList = Array.from(chMap.entries())
       .map(([name, balance]) => ({ name, balance }))
       .sort((a, b) => b.balance - a.balance);
+
+    const qrisBalance = chMap.get('QRIS') ?? 0;
 
     const positiveChannelTotal = channelList.reduce(
       (s, c) => s + Math.max(0, c.balance),
@@ -95,6 +135,12 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
     return {
       totalOmzet,
       netProfit,
+      cashBalance,
+      qrisBalance,
+      warrantyEntitled,
+      warrantySpent,
+      warrantyRemaining,
+      freeCashBalance,
       avgMarginPct,
       avgProfitPerTx,
       capitalTurnover,
@@ -104,7 +150,7 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
       positiveChannelTotal,
       topProducts,
     };
-  }, [transactions, withdrawals, initialCapital]);
+  }, [transactions, withdrawals, initialCapital, salaryPercentage]);
 
   const hoveredItem = analytics.dailyTrend.find((d) => d.date === hoveredDate) || null;
 
@@ -131,6 +177,89 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Posisi Saldo Riil & Cadangan (2 atas, 2 bawah) */}
+      <div className="grid grid-cols-2 gap-3.5">
+        <div className="bg-white border border-teal-200/90 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-teal-800">
+              Saldo QRIS Saat Ini (Dengan Cadangan)
+            </span>
+            <div className="mt-1 text-lg sm:text-2xl font-bold font-mono tabular-nums text-teal-700 truncate">
+              {formatIDR(analytics.qrisBalance)}
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
+              Uang yang harus ada di dompet QRIS sekarang
+            </p>
+          </div>
+          <div className="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+            <QrCode className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Total Saldo Kas Bisnis (Semua Kanal)
+            </span>
+            <div className="mt-1 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 truncate">
+              {formatIDR(analytics.cashBalance)}
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
+              Modal + Tambah Modal + Laba - Penarikan
+            </p>
+          </div>
+          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <Wallet className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-amber-700">
+              Dana Cadangan Garansi ({100 - salaryPercentage}%)
+            </span>
+            <div className="mt-1 text-lg sm:text-2xl font-bold font-mono tabular-nums text-amber-700 truncate">
+              {formatIDR(analytics.warrantyRemaining)}
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
+              Wajib mengendap · Terpakai {formatIDR(analytics.warrantySpent)}
+            </p>
+          </div>
+          <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Kas Bebas di Luar Cadangan
+            </span>
+            <div
+              className={`mt-1 text-lg sm:text-2xl font-bold font-mono tabular-nums truncate ${
+                analytics.freeCashBalance >= 0 ? 'text-emerald-700' : 'text-red-700'
+              }`}
+            >
+              {formatIDR(analytics.freeCashBalance)}
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
+              {analytics.freeCashBalance >= 0
+                ? 'Saldo kas aman setelah sisihkan cadangan'
+                : 'Saldo kas kurang untuk menutup cadangan'}
+            </p>
+          </div>
+          <div
+            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              analytics.freeCashBalance >= 0
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-red-50 text-red-700'
+            }`}
+          >
+            <TrendingUp className="w-4 h-4" />
+          </div>
+        </div>
+      </div>
+
       {/* 3 Ratio Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
@@ -300,7 +429,7 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
           )}
         </section>
 
-        {/* Donut Chart: Distribusi Saldo per Kanal */}
+        {/* Donut Chart: Distribusi Saldo Riil per Kanal */}
         <section className="lg:col-span-4 bg-white border border-slate-200/90 rounded-xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col">
           <div className="flex items-start gap-3 pb-4 border-b border-slate-100">
             <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
@@ -311,7 +440,7 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
                 Distribusi Saldo per Kanal
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Porsi kas masuk bersih tiap metode bayar.
+                Saldo kas riil di tiap metode bayar saat ini.
               </p>
             </div>
           </div>
@@ -347,30 +476,51 @@ export const FinancialAnalyticsView: React.FC<FinancialAnalyticsViewProps> = ({
                   ))}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-                  <span className="text-[11px] text-slate-500">Total Kanal</span>
+                  <span className="text-[11px] text-slate-500">Saldo Kas</span>
                   <span className="text-xs font-bold font-mono tabular-nums text-slate-900">
-                    {formatIDR(analytics.positiveChannelTotal)}
+                    {formatIDR(analytics.cashBalance)}
                   </span>
                 </div>
               </div>
 
-              <div className="w-full divide-y divide-slate-100 text-xs">
-                {analytics.channelList.map((ch, idx) => (
-                  <div key={ch.name} className="py-2 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 text-slate-700 font-medium">
-                      <span
-                        className="w-2.5 h-2.5 rounded-xs shrink-0"
-                        style={{
-                          backgroundColor: CHANNEL_COLORS[idx % CHANNEL_COLORS.length],
-                        }}
-                      />
-                      {ch.name}
-                    </span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900">
-                      {formatIDR(ch.balance)}
+              <div className="w-full space-y-2 text-xs">
+                <div className="divide-y divide-slate-100">
+                  {analytics.channelList.map((ch, idx) => (
+                    <div key={ch.name} className="py-2 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-slate-700 font-medium">
+                        <span
+                          className="w-2.5 h-2.5 rounded-xs shrink-0"
+                          style={{
+                            backgroundColor: CHANNEL_COLORS[idx % CHANNEL_COLORS.length],
+                          }}
+                        />
+                        {ch.name}
+                      </span>
+                      <span className="font-mono tabular-nums font-semibold text-slate-900">
+                        {formatIDR(ch.balance)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-2.5 border-t border-slate-200 space-y-1 text-[11px] text-slate-600">
+                  <div className="flex items-center justify-between">
+                    <span>Termasuk Cadangan ({100 - salaryPercentage}%)</span>
+                    <span className="font-mono tabular-nums font-semibold text-amber-700">
+                      {formatIDR(analytics.warrantyRemaining)}
                     </span>
                   </div>
-                ))}
+                  <div className="flex items-center justify-between">
+                    <span>Sisa Kas Bebas</span>
+                    <span
+                      className={`font-mono tabular-nums font-semibold ${
+                        analytics.freeCashBalance >= 0 ? 'text-emerald-700' : 'text-red-700'
+                      }`}
+                    >
+                      {formatIDR(analytics.freeCashBalance)}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           )}

@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  isCapitalTopUp,
   type AppConfig,
   type SaleTransaction,
   type WithdrawalRecord,
@@ -155,9 +156,14 @@ export default function App() {
       .filter((w) => w.wd_type.toLowerCase().includes('garansi') || w.wd_type.toLowerCase().includes('refund'))
       .reduce((s, w) => s + w.amount, 0);
 
+    const capitalAdded = withdrawals
+      .filter((w) => isCapitalTopUp(w.wd_type))
+      .reduce((s, w) => s + w.amount, 0);
+
     const businessOut = withdrawals
       .filter(
         (w) =>
+          !isCapitalTopUp(w.wd_type) &&
           !w.wd_type.toLowerCase().includes('gaji') &&
           !w.wd_type.toLowerCase().includes('keuntungan') &&
           !w.wd_type.toLowerCase().includes('garansi') &&
@@ -165,9 +171,11 @@ export default function App() {
       )
       .reduce((s, w) => s + w.amount, 0);
 
-    const workingCapital = config.initialCapital + totalHpp - businessOut;
-    const totalOut = withdrawals.reduce((s, w) => s + w.amount, 0);
-    const cashBalance = config.initialCapital + netProfit - totalOut;
+    const workingCapital = config.initialCapital + capitalAdded + totalHpp - businessOut;
+    const totalOut = withdrawals
+      .filter((w) => !isCapitalTopUp(w.wd_type))
+      .reduce((s, w) => s + w.amount, 0);
+    const cashBalance = config.initialCapital + capitalAdded + netProfit - totalOut;
 
     const salaryEntitled = Math.round((Math.max(0, netProfit) * config.salaryPercentage) / 100);
     const salaryRemaining = salaryEntitled - salaryWithdrawn;
@@ -182,6 +190,7 @@ export default function App() {
       totalOmzet,
       totalHpp,
       netProfit,
+      capitalAdded,
       workingCapital,
       cashBalance,
       salaryEntitled,
@@ -509,7 +518,10 @@ export default function App() {
             <TargetModalBanner
               workingCapital={kpis.workingCapital}
               targetCapital={config.targetCapital}
-              initialCapital={config.initialCapital}
+              initialCapital={config.initialCapital + kpis.capitalAdded}
+              cashBalance={kpis.cashBalance}
+              warrantyRemaining={kpis.warrantyRemaining}
+              salaryPercentage={config.salaryPercentage}
               alertCount={kpis.alertCount}
               autoLockSalary={config.autoLockSalary}
               onToggleAutoLock={async (nextVal) => {
@@ -549,7 +561,9 @@ export default function App() {
                       {formatIDR(kpis.workingCapital)}
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                      Modal awal + HPP kembali
+                      {kpis.capitalAdded > 0
+                        ? `Modal awal + ${formatIDR(kpis.capitalAdded)} tambah + HPP`
+                        : 'Modal awal + HPP kembali'}
                     </p>
                   </div>
                   <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
@@ -622,6 +636,7 @@ export default function App() {
               transactions={transactions}
               withdrawals={withdrawals}
               initialCapital={config.initialCapital}
+              salaryPercentage={config.salaryPercentage}
             />
           )}
 

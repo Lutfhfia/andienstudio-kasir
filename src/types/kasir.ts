@@ -20,7 +20,8 @@ export type WithdrawalType =
   | 'Ambil Keuntungan (Gaji 85%)'
   | 'Klaim Garansi / Refund'
   | 'Modal Restock Akun'
-  | 'Operasional / Lainnya';
+  | 'Operasional / Lainnya'
+  | 'Tambah Modal (Kas Masuk)';
 
 export interface SaleTransaction {
   id: string;
@@ -143,3 +144,10 @@ export const WITHDRAWAL_TYPES: WithdrawalType[] = [
   'Modal Restock Akun',
   'Operasional / Lainnya',
 ];
+
+export const CAPITAL_TOPUP_TYPE: WithdrawalType = 'Tambah Modal (Kas Masuk)';
+
+export function isCapitalTopUp(wdType: string): boolean {
+  const lower = (wdType || '').toLowerCase();
+  return lower.includes('tambah modal') || lower.includes('kas masuk') || lower.includes('top up modal');
+}

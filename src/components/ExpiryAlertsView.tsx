@@ -44,12 +44,22 @@ export const ExpiryAlertsView: React.FC<ExpiryAlertsViewProps> = ({
     const rem = getDaysRemaining(tx.expiry_date);
     const statusText =
       rem < 0
-        ? `telah berakhir pada ${formatShortDate(tx.expiry_date)}`
+        ? `sudah habis / berakhir pada ${formatShortDate(tx.expiry_date)}`
         : rem === 0
         ? `berakhir hari ini (${formatShortDate(tx.expiry_date)})`
         : `akan berakhir dalam ${rem} hari (${formatShortDate(tx.expiry_date)})`;
 
-    const msg = `Halo Kak ${tx.buyer_contact}, sekadar menginfokan dari @andienstudio_ bahwa langganan *${tx.product}* kakak ${statusText}. Jika ingin perpanjang ${tx.duration_days} hari (${formatIDR(tx.omzet)}), silakan balas pesan ini ya Kak. Terima kasih!`;
+    const renewText =
+      tx.omzet > 0
+        ? `${tx.duration_days} hari (${formatIDR(tx.omzet)})`
+        : `${tx.duration_days} hari`;
+
+    const logoutNotice =
+      rem <= 0
+        ? 'Apabila tidak diperpanjang karena masa aktifnya sudah habis, mohon bantuannya untuk segera logout dan kirimkan screenshot (SS) bukti logout dari akunnya ya Kak.'
+        : 'Apabila nanti setelah masa aktifnya habis tidak diperpanjang, mohon bantuannya untuk logout dan kirimkan screenshot (SS) bukti logout dari akunnya ya Kak.';
+
+    const msg = `Halo Kak ${tx.buyer_contact}, sekadar menginfokan dari @andienstudio_ bahwa langganan *${tx.product}* kakak ${statusText}. Jika ingin perpanjang ${renewText}, silakan balas pesan ini ya Kak. ${logoutNotice} Terima kasih!`;
 
     try {
       await navigator.clipboard.writeText(msg);

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Send, CheckCircle2, AlertCircle, Bot, X } from 'lucide-react';
-import type {
-  ParsedChatResponse,
-  SaleTransaction,
-  WithdrawalRecord,
+import {
+  isCapitalTopUp,
+  type ParsedChatResponse,
+  type SaleTransaction,
+  type WithdrawalRecord,
 } from '../types/kasir';
 import {
   addDaysToDate,
@@ -68,8 +69,13 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
     const salaryWithdrawn = withdrawals
       .filter((w) => w.wd_type.toLowerCase().includes('gaji') || w.wd_type.toLowerCase().includes('keuntungan'))
       .reduce((s, w) => s + w.amount, 0);
-    const totalWithdrawals = withdrawals.reduce((s, w) => s + w.amount, 0);
-    const cashBalance = initialCapital + netProfit - totalWithdrawals;
+    const capitalAdded = withdrawals
+      .filter((w) => isCapitalTopUp(w.wd_type))
+      .reduce((s, w) => s + w.amount, 0);
+    const totalWithdrawals = withdrawals
+      .filter((w) => !isCapitalTopUp(w.wd_type))
+      .reduce((s, w) => s + w.amount, 0);
+    const cashBalance = initialCapital + capitalAdded + netProfit - totalWithdrawals;
 
     const expired = transactions.filter((t) => getDaysRemaining(t.expiry_date) < 0);
     const expiringSoon = transactions.filter((t) => {
@@ -281,7 +287,19 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
                     {m.parsed.intent === 'withdrawal' ? (
                       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-700">
                         <span>Jenis: <strong className="text-slate-900">{m.parsed.withdrawal.wd_type}</strong></span>
-                        <span>Nominal: <strong className="font-mono tabular-nums text-red-700">{formatIDR(m.parsed.withdrawal.amount)}</strong></span>
+                        <span>
+                          Nominal:{' '}
+                          <strong
+                            className={`font-mono tabular-nums ${
+                              isCapitalTopUp(m.parsed.withdrawal.wd_type)
+                                ? 'text-emerald-700'
+                                : 'text-red-700'
+                            }`}
+                          >
+                            {isCapitalTopUp(m.parsed.withdrawal.wd_type) ? '+' : ''}
+                            {formatIDR(m.parsed.withdrawal.amount)}
+                          </strong>
+                        </span>
                         <span>Channel: <strong>{m.parsed.withdrawal.channel}</strong></span>
                         <span>Tanggal: <strong className="font-mono tabular-nums">{m.parsed.withdrawal.wd_date}</strong></span>
                       </div>
