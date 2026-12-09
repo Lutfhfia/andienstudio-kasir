@@ -151,3 +151,17 @@ export function isCapitalTopUp(wdType: string): boolean {
   const lower = (wdType || '').toLowerCase();
   return lower.includes('tambah modal') || lower.includes('kas masuk') || lower.includes('top up modal');
 }
+
+export const SUBSCRIPTION_FINISHED_TAG = '[Selesai]';
+
+export function isSubscriptionFinished(note?: string): boolean {
+  return (note || '').toLowerCase().includes('[selesai]');
+}
+
+export function setSubscriptionFinishedNote(note: string, finished: boolean): string {
+  const cleaned = (note || '')
+    .replace(/\s*·?\s*\[Selesai\]/gi, '')
+    .trim();
+  if (!finished) return cleaned;
+  return cleaned ? `${cleaned} · ${SUBSCRIPTION_FINISHED_TAG}` : SUBSCRIPTION_FINISHED_TAG;
+}

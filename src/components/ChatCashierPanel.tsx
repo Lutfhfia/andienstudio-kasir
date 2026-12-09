@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Send, CheckCircle2, AlertCircle, Bot, X } from 'lucide-react';
 import {
   isCapitalTopUp,
+  isSubscriptionFinished,
   type ParsedChatResponse,
   type SaleTransaction,
   type WithdrawalRecord,
@@ -77,8 +78,11 @@ export const ChatCashierPanel: React.FC<ChatCashierPanelProps> = ({
       .reduce((s, w) => s + w.amount, 0);
     const cashBalance = initialCapital + capitalAdded + netProfit - totalWithdrawals;
 
-    const expired = transactions.filter((t) => getDaysRemaining(t.expiry_date) < 0);
+    const expired = transactions.filter(
+      (t) => !isSubscriptionFinished(t.note) && getDaysRemaining(t.expiry_date) < 0
+    );
     const expiringSoon = transactions.filter((t) => {
+      if (isSubscriptionFinished(t.note)) return false;
       const rem = getDaysRemaining(t.expiry_date);
       return rem >= 0 && rem <= 3;
     });

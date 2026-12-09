@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import {
   isCapitalTopUp,
+  isSubscriptionFinished,
+  setSubscriptionFinishedNote,
   type AppConfig,
   type SaleTransaction,
   type WithdrawalRecord,
@@ -183,8 +185,12 @@ export default function App() {
     const warrantyEntitled = Math.max(0, netProfit) - salaryEntitled;
     const warrantyRemaining = warrantyEntitled - warrantySpent;
 
-    const alertCount = transactions.filter((t) => getDaysRemaining(t.expiry_date) <= 3).length;
-    const expiredCount = transactions.filter((t) => getDaysRemaining(t.expiry_date) < 0).length;
+    const alertCount = transactions.filter(
+      (t) => !isSubscriptionFinished(t.note) && getDaysRemaining(t.expiry_date) <= 3
+    ).length;
+    const expiredCount = transactions.filter(
+      (t) => !isSubscriptionFinished(t.note) && getDaysRemaining(t.expiry_date) < 0
+    ).length;
 
     return {
       totalOmzet,
@@ -240,6 +246,7 @@ export default function App() {
     const today = getTodayDateStr();
     const baseDate = getDaysRemaining(tx.expiry_date) > 0 ? tx.expiry_date : today;
     const nextExpiry = addDaysToDate(baseDate, tx.duration_days);
+    const cleanBaseNote = setSubscriptionFinishedNote(tx.note || '', false);
 
     const renewalTx: SaleTransaction = {
       ...tx,
@@ -247,11 +254,29 @@ export default function App() {
       tx_date: today,
       tx_time: getNowTimeStr(),
       expiry_date: nextExpiry,
-      note: tx.note ? `${tx.note} (Perpanjangan)` : 'Perpanjangan langganan',
+      note: cleanBaseNote ? `${cleanBaseNote} (Perpanjangan)` : 'Perpanjangan langganan',
       created_at: new Date().toISOString(),
     };
 
     await handleSaveOrder(renewalTx, false);
+
+    if (!isSubscriptionFinished(tx.note)) {
+      await handleSaveOrder(
+        {
+          ...tx,
+          note: setSubscriptionFinishedNote(tx.note || '', true),
+        },
+        true
+      );
+    }
+  };
+
+  const handleToggleFinished = async (tx: SaleTransaction, finished: boolean) => {
+    const updatedTx: SaleTransaction = {
+      ...tx,
+      note: setSubscriptionFinishedNote(tx.note || '', finished),
+    };
+    await handleSaveOrder(updatedTx, true);
   };
 
   const handleSaveWithdrawal = async (wd: WithdrawalRecord) => {
@@ -659,6 +684,7 @@ export default function App() {
             <ExpiryAlertsView
               transactions={transactions}
               onRenewOrder={handleRenewOrder}
+              onToggleFinished={handleToggleFinished}
             />
           )}
 

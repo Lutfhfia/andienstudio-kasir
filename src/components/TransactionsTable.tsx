@@ -10,7 +10,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { PAYMENT_CHANNELS, type SaleTransaction } from '../types/kasir';
+import { isSubscriptionFinished, PAYMENT_CHANNELS, type SaleTransaction } from '../types/kasir';
 import { formatIDR, formatShortDate, getDaysRemaining } from '../utils/format';
 
 interface TransactionsTableProps {
@@ -105,7 +105,15 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({
     }
   };
 
-  const renderStatus = (expiryDate: string) => {
+  const renderStatus = (expiryDate: string, note?: string) => {
+    if (isSubscriptionFinished(note)) {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 whitespace-nowrap">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+          Selesai
+        </span>
+      );
+    }
     const rem = getDaysRemaining(expiryDate);
     if (rem < 0) {
       return (
@@ -294,7 +302,7 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({
                       </div>
                     </td>
                     <td className="py-3 px-3 align-top">
-                      {renderStatus(tx.expiry_date)}
+                      {renderStatus(tx.expiry_date, tx.note)}
                     </td>
                     <td className="py-3 px-3 text-right align-top font-mono tabular-nums text-slate-900 whitespace-nowrap">
                       {formatIDR(tx.omzet)}
